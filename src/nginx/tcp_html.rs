@@ -9,7 +9,7 @@ use axum::body::Body;
 use axum::extract::Request;
 use axum::response::{Redirect, Response};
 use axum::routing::any;
-use reqwest::Client;
+use reqwest::{Client, Method};
 use tokio::net::TcpListener;
 use tower::Service;
 use tower_http::services::{ServeDir};
@@ -66,7 +66,7 @@ pub(crate) async fn dispose_html<'a>(path: &Option<String>
                     app = app
                         .route(
                             &*proxy_prefix_all,
-                            any(|uri: Uri| forward_api(uri, params))
+                            any(|req: Request| forward_api(req, params))
                         )
                         .nest_service(prefix_str, serve_dir.clone())
                         .fallback(handler_404);
@@ -98,19 +98,19 @@ pub(crate) async fn dispose_html<'a>(path: &Option<String>
 /// # 参数
 /// - uri : Uri
 /// - third_party_api : 192.168.0.15:8200
-async fn forward_api<'a>(uri: Uri, state: Arc<RedirectParams>) -> Response  {
+async fn forward_api<'a>(req: Request, state: Arc<RedirectParams>) -> Response  {
     let proxy_prefix_all = format!("http://{}/",state.third_party_api);
 
     // 删除前端定义的前缀
     let remove = format!("/{}/",state.proxy_prefix);
-    let url_path =  &uri.path().replace(remove.as_str(), "");
-    println!("url str :  {}, url_path: {}", uri, url_path);
+    let url_path =  &req.uri().path().replace(remove.as_str(), "");
+    println!("url str :  {}, url_path: {}", req.uri(), url_path);
 
     // 构造新的 URI
     let new_uri = proxy_prefix_all.to_owned() + url_path;
     println!("forward_api: {}", new_uri);
 
-    let reqwest_response = match state.client.get(new_uri).send().await {
+    let reqwest_response = match state.client.request(convert_method(req.method()), new_uri).send().await {
         Ok(res) => res,
         Err(err) => {
             tracing::error!(%err, "request failed");
@@ -136,4 +136,23 @@ async fn forward_api<'a>(uri: Uri, state: Arc<RedirectParams>) -> Response  {
 /// 全局404页面
 async fn handler_404() -> impl IntoResponse {
     (StatusCode::NOT_FOUND, "接口不存在")
+}
+
+use axum::http::Method as AxumMethod;
+use reqwest::Method as ReqwestMethod;
+
+
+fn convert_method(axum_method: &AxumMethod) -> ReqwestMethod {
+    match axum_method {
+        &AxumMethod::GET => ReqwestMethod::GET,
+        &AxumMethod::POST => ReqwestMethod::POST,
+        &AxumMethod::PUT => ReqwestMethod::PUT,
+        &AxumMethod::DELETE => ReqwestMethod::DELETE,
+        &AxumMethod::HEAD => ReqwestMethod::HEAD,
+        &AxumMethod::OPTIONS => ReqwestMethod::OPTIONS,
+        &AxumMethod::CONNECT => ReqwestMethod::CONNECT,
+        &AxumMethod::TRACE => ReqwestMethod::TRACE,
+        &AxumMethod::PATCH => ReqwestMethod::PATCH,
+        _ => ReqwestMethod::GET, // 默认使用 GET 方法
+    }
 }
