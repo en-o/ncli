@@ -17,7 +17,8 @@ use tower_http::services::{ServeDir};
 
 struct RedirectParams {
     third_party_api: String,
-    client: Client
+    client: Client,
+    proxy_prefix: String
 }
 
 /// 静态文件服务器[代理html]
@@ -53,16 +54,19 @@ pub(crate) async fn dispose_html<'a>(path: &Option<String>
 
     match proxy{
         Some(third_party_api) => {
-            let client = Client::new();
-            let state = Arc::new(RedirectParams { third_party_api:third_party_api.to_string(), client });
             match proxy_prefix {
                 Some(pp) => {
+                    let client = Client::new();
+                    let params = Arc::new(RedirectParams {
+                        third_party_api:third_party_api.to_string()
+                        , client
+                        , proxy_prefix:pp.to_string()
+                    });
                     let proxy_prefix_all = format!("/{}/*path", pp);
                     app = app
                         .route(
                             &*proxy_prefix_all,
-                            any(|uri: Uri| forward_api(uri, state))
-                            // any(|uri: Uri| redirect_api(uri, state))
+                            any(|uri: Uri| forward_api(uri, params))
                         )
                         .nest_service(prefix_str, serve_dir.clone())
                         .fallback(handler_404);
@@ -90,24 +94,20 @@ pub(crate) async fn dispose_html<'a>(path: &Option<String>
 
 }
 
-/// 重定向
+/// 转发请求
 /// # 参数
 /// - uri : Uri
 /// - third_party_api : 192.168.0.15:8200
-async fn redirect_api<'a>(uri: Uri, state: Arc<RedirectParams>) -> Redirect {
-    let proxy_prefix_all = format!("http://{}/",state.third_party_api);
-    // 构造新的 URI
-    let new_uri = proxy_prefix_all.to_owned() + &uri.path().trim_start_matches('/');
-    println!("forward_api: {}", new_uri);
-    // 重定向到第三方接口
-    Redirect::temporary(&new_uri)
-}
-
-// 定义一个处理函数，用于转发请求
 async fn forward_api<'a>(uri: Uri, state: Arc<RedirectParams>) -> Response  {
     let proxy_prefix_all = format!("http://{}/",state.third_party_api);
+
+    // 删除前端定义的前缀
+    let remove = format!("/{}/",state.proxy_prefix);
+    let url_path =  &uri.path().replace(remove.as_str(), "");
+    println!("url str :  {}, url_path: {}", uri, url_path);
+
     // 构造新的 URI
-    let new_uri = proxy_prefix_all.to_owned() + &uri.path().trim_start_matches('/');
+    let new_uri = proxy_prefix_all.to_owned() + url_path;
     println!("forward_api: {}", new_uri);
 
     let reqwest_response = match state.client.get(new_uri).send().await {
@@ -132,8 +132,6 @@ async fn forward_api<'a>(uri: Uri, state: Arc<RedirectParams>) -> Response  {
         // This unwrap is fine because the body is empty here
         .unwrap()
 }
-
-
 
 /// 全局404页面
 async fn handler_404() -> impl IntoResponse {

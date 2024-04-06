@@ -79,11 +79,11 @@ pub enum Commands {
         #[arg(long)]
         prefix: Option<String>,
 
-        /// 代理接口 - 可选 [为空不处理，e.g 192.168.1.1:8200 ,最后没有斜杠]
+        /// 代理接口[只填ip:port] - 可选 [为空不处理，e.g 192.168.1.1:8200 ,最后没有斜杠]
         #[arg(long)]
         proxy: Option<String>,
 
-        /// 代理前缀 - 代理接口设置了这个前缀也必填 [127.0.0.1:port/proxyPrefix -> proxyApi]
+        /// 代理前缀[不加斜杠]- 代理接口设置了这个前缀也必填 [127.0.0.1:port/proxyPrefix -> proxyApi]
         #[arg(long)]
         proxy_prefix: Option<String>,
     },
