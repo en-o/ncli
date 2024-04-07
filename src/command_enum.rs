@@ -75,7 +75,7 @@ pub enum Commands {
         #[arg(short, long)]
         assets: Option<String>,
 
-        /// 访问前缀  - 可选[默认 /]
+        /// 访问前缀[后面加斜杠]  - 可选[默认 /]
         #[arg(long)]
         prefix: Option<String>,
 
@@ -83,7 +83,7 @@ pub enum Commands {
         #[arg(long)]
         proxy: Option<String>,
 
-        /// 代理前缀[不加斜杠]- 代理接口设置了这个前缀也必填 [127.0.0.1:port/proxyPrefix -> proxyApi]
+        /// 代理前缀[后面不加斜杠]- 代理接口设置了这个前缀也必填 [127.0.0.1:port/proxyPrefix -> proxyApi]
         #[arg(long)]
         proxy_prefix: Option<String>,
     },
