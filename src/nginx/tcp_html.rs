@@ -1,7 +1,7 @@
 use std::sync::Arc;
 use axum::http::{HeaderMap, HeaderName, HeaderValue, StatusCode};
-use axum::{Json, response::{IntoResponse}, Router};
-use axum::body::{Body};
+use axum::{Error, response::{IntoResponse}, Router};
+use axum::body::{Body, BodyDataStream, Bytes, to_bytes};
 use axum::response::{Response};
 use axum::routing::any;
 use reqwest::{Client};
@@ -10,8 +10,9 @@ use tokio::net::TcpListener;
 use tower_http::services::{ServeDir};
 
 use axum::http::Method as AxumMethod;
+use futures::stream::Next;
+use futures::StreamExt;
 use hyper::{Request};
-use serde_json::json;
 
 
 struct RedirectParams {
@@ -118,33 +119,28 @@ async fn forward_api<'a>(req: Request<Body>, state: Arc<RedirectParams>) -> Resp
             || name.eq("accept-language")
             || name.eq("accept-encoding")
         {
-            println!("req.headers() name: {:?}",name.as_str());
-            println!("req.headers() value: {:?}",value.to_str().unwrap());
+            // println!("req.headers() name: {:?}",name.as_str());
+            // println!("req.headers() value: {:?}",value.to_str().unwrap());
             request_builder = request_builder.header(name.as_str(), value.to_str().unwrap());
         }
         // request_builder = request_builder.header(reqwest::header::CONTENT_TYPE, "application/json");
     }
+
+    // 请求数据
+    // println!("body {:?}", req.into_body().into_data_stream().next().await.unwrap());
+    if let Some(Ok(bytes)) = req.into_body().into_data_stream().next().await {
+        // println!("body: {:?}", body);
+        request_builder = request_builder.body(bytes);
+    }
+
     let reqwest_response = match request_builder
-        .send() .await {
+        .send().await {
             Ok(res) => res,
             Err(err) => {
                 tracing::error!(%err, "request failed");
                 return (StatusCode::BAD_REQUEST, Body::empty()).into_response();
             }
     };
-    //
-    // let reqwest_response = match state.client.request(convert_method(req.method()), new_uri)
-    //     // .header(reqwest::header::CONTENT_TYPE, "application/json")
-    //     // .header(reqwest::header::ACCEPT_CHARSET, "Accept-Charset: UTF-8")
-    //     // .json(&json!({"key": "value"}))
-    //     .send()
-    //     .await {
-    //     Ok(res) => res,
-    //     Err(err) => {
-    //         tracing::error!(%err, "request failed");
-    //         return (StatusCode::BAD_REQUEST, Body::empty()).into_response();
-    //     }
-    // };
     let response_builder = Response::builder().status(reqwest_response.status().as_u16());
 
     // Here the mapping of headers is required due to reqwest and axum differ on the http crate versions
@@ -165,7 +161,6 @@ async fn forward_api<'a>(req: Request<Body>, state: Arc<RedirectParams>) -> Resp
 async fn handler_404() -> impl IntoResponse {
     (StatusCode::NOT_FOUND, "接口不存在")
 }
-
 
 
 /// axum -> reqwest
