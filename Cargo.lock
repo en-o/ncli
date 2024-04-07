@@ -882,6 +882,7 @@ dependencies = [
  "pnet",
  "pnet_transport",
  "reqwest",
+ "serde_json",
  "sysinfo",
  "tokio",
  "tower",

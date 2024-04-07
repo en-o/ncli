@@ -6,13 +6,20 @@ use axum::{
     Router,
 };
 use axum::body::Body;
-use axum::extract::Request;
+use axum::extract::{FromRequest, Request};
 use axum::response::{Redirect, Response};
 use axum::routing::any;
 use reqwest::{Client, Method};
 use tokio::net::TcpListener;
 use tower::Service;
 use tower_http::services::{ServeDir};
+
+use axum::http::Method as AxumMethod;
+use futures::{AsyncReadExt, TryStreamExt};
+use hyper::header::CONTENT_TYPE;
+use reqwest::Method as ReqwestMethod;
+use serde_json::json;
+use tracing::Value;
 
 
 struct RedirectParams {
@@ -110,7 +117,13 @@ async fn forward_api<'a>(req: Request, state: Arc<RedirectParams>) -> Response  
     let new_uri = proxy_prefix_all.to_owned() + url_path;
     println!("forward_api: {}", new_uri);
 
-    let reqwest_response = match state.client.request(convert_method(req.method()), new_uri).send().await {
+    // https://www.cnblogs.com/RioTian/p/18067531
+    let reqwest_response = match state.client.request(convert_method(req.method()), new_uri)
+        .header(reqwest::header::CONTENT_TYPE, "application/json")
+        .header(reqwest::header::ACCEPT_CHARSET, "Accept-Charset: UTF-8")
+        .json(&json!({"key": "value"}))
+        .send()
+        .await {
         Ok(res) => res,
         Err(err) => {
             tracing::error!(%err, "request failed");
@@ -126,20 +139,18 @@ async fn forward_api<'a>(req: Request, state: Arc<RedirectParams>) -> Response  
         let value = HeaderValue::from_bytes(value.as_ref()).unwrap();
         (name, value)
     }));
-
     response_builder
         .body(Body::from_stream(reqwest_response.bytes_stream()))
         // This unwrap is fine because the body is empty here
         .unwrap()
 }
 
+
 /// 全局404页面
 async fn handler_404() -> impl IntoResponse {
     (StatusCode::NOT_FOUND, "接口不存在")
 }
 
-use axum::http::Method as AxumMethod;
-use reqwest::Method as ReqwestMethod;
 
 
 fn convert_method(axum_method: &AxumMethod) -> ReqwestMethod {
