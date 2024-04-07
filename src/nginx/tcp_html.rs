@@ -1,25 +1,17 @@
-use std::error::Error;
 use std::sync::Arc;
-use axum::http::{HeaderMap, HeaderName, HeaderValue, StatusCode, Uri};
-use axum::{
-    response::{IntoResponse},
-    Router,
-};
-use axum::body::Body;
-use axum::extract::{FromRequest, Request};
-use axum::response::{Redirect, Response};
+use axum::http::{HeaderMap, HeaderName, HeaderValue, StatusCode};
+use axum::{Json, response::{IntoResponse}, Router};
+use axum::body::{Body};
+use axum::response::{Response};
 use axum::routing::any;
-use reqwest::{Client, Method};
+use reqwest::{Client};
+use reqwest::Method as ReqwestMethod;
 use tokio::net::TcpListener;
-use tower::Service;
 use tower_http::services::{ServeDir};
 
 use axum::http::Method as AxumMethod;
-use futures::{AsyncReadExt, TryStreamExt};
-use hyper::header::CONTENT_TYPE;
-use reqwest::Method as ReqwestMethod;
+use hyper::{Request};
 use serde_json::json;
-use tracing::Value;
 
 
 struct RedirectParams {
@@ -73,7 +65,7 @@ pub(crate) async fn dispose_html<'a>(path: &Option<String>
                     app = app
                         .route(
                             &*proxy_prefix_all,
-                            any(|req: Request| forward_api(req, params))
+                            any(|req: Request<Body>| forward_api(req, params))
                         )
                         .nest_service(prefix_str, serve_dir.clone())
                         .fallback(handler_404);
@@ -105,7 +97,7 @@ pub(crate) async fn dispose_html<'a>(path: &Option<String>
 /// # 参数
 /// - uri : Uri
 /// - third_party_api : 192.168.0.15:8200
-async fn forward_api<'a>(req: Request, state: Arc<RedirectParams>) -> Response  {
+async fn forward_api<'a>(req: Request<Body>, state: Arc<RedirectParams>) -> Response  {
     let proxy_prefix_all = format!("http://{}/",state.third_party_api);
 
     // 删除前端定义的前缀
@@ -116,20 +108,43 @@ async fn forward_api<'a>(req: Request, state: Arc<RedirectParams>) -> Response  
     // 构造新的 URI
     let new_uri = proxy_prefix_all.to_owned() + url_path;
     println!("forward_api: {}", new_uri);
-
     // https://www.cnblogs.com/RioTian/p/18067531
-    let reqwest_response = match state.client.request(convert_method(req.method()), new_uri)
-        .header(reqwest::header::CONTENT_TYPE, "application/json")
-        .header(reqwest::header::ACCEPT_CHARSET, "Accept-Charset: UTF-8")
-        .json(&json!({"key": "value"}))
-        .send()
-        .await {
-        Ok(res) => res,
-        Err(err) => {
-            tracing::error!(%err, "request failed");
-            return (StatusCode::BAD_REQUEST, Body::empty()).into_response();
+    let mut request_builder =  state.client.request(convert_method(req.method()), new_uri);
+    // 遍历axum请求的头部并将它们添加到reqwest请求中
+    for (name, value) in req.headers().iter() {
+        if name.eq("user-agent")
+            || name.eq("content-type")
+            || name.eq("accept")
+            || name.eq("accept-language")
+            || name.eq("accept-encoding")
+        {
+            println!("req.headers() name: {:?}",name.as_str());
+            println!("req.headers() value: {:?}",value.to_str().unwrap());
+            request_builder = request_builder.header(name.as_str(), value.to_str().unwrap());
         }
+        // request_builder = request_builder.header(reqwest::header::CONTENT_TYPE, "application/json");
+    }
+    let reqwest_response = match request_builder
+        .send() .await {
+            Ok(res) => res,
+            Err(err) => {
+                tracing::error!(%err, "request failed");
+                return (StatusCode::BAD_REQUEST, Body::empty()).into_response();
+            }
     };
+    //
+    // let reqwest_response = match state.client.request(convert_method(req.method()), new_uri)
+    //     // .header(reqwest::header::CONTENT_TYPE, "application/json")
+    //     // .header(reqwest::header::ACCEPT_CHARSET, "Accept-Charset: UTF-8")
+    //     // .json(&json!({"key": "value"}))
+    //     .send()
+    //     .await {
+    //     Ok(res) => res,
+    //     Err(err) => {
+    //         tracing::error!(%err, "request failed");
+    //         return (StatusCode::BAD_REQUEST, Body::empty()).into_response();
+    //     }
+    // };
     let response_builder = Response::builder().status(reqwest_response.status().as_u16());
 
     // Here the mapping of headers is required due to reqwest and axum differ on the http crate versions
@@ -153,6 +168,7 @@ async fn handler_404() -> impl IntoResponse {
 
 
 
+/// axum -> reqwest
 fn convert_method(axum_method: &AxumMethod) -> ReqwestMethod {
     match axum_method {
         &AxumMethod::GET => ReqwestMethod::GET,
