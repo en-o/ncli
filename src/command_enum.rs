@@ -16,8 +16,6 @@ pub enum Commands {
 
     /// 注册全局环境变量
     envreg,
-    /// 查询环境变量路径
-    envpath,
 
     /// 扫描
     Scan {
@@ -108,9 +106,6 @@ pub(crate) fn run_it(cli: Cli) {
     match &cli.command {
         Some(Commands::envreg {  }) => {
             dispose_add_path().expect("path设置失败");
-        }
-        Some(Commands::envpath {  }) => {
-            dispose_query_path().expect("path查询失败");
         }
         Some(Commands::Wget { url, dir, rename }) => {
             dispose_wget(url, dir, rename)
