@@ -114,24 +114,11 @@ async fn forward_api<'a>(req: Request<Body>, state: Arc<RedirectParams>) -> Resp
     // 遍历axum请求的头部并将它们添加到reqwest请求中
     // todo host无法被转发[转发会导致接口访问失败]，不清楚为什么，这里打个标记
     for (name, value) in req.headers().iter() {
-        if !name.eq("host")
-            // name.eq("user-agent")
-            // || name.eq("content-type")
-            // || name.eq("accept")
-            // || name.eq("token")
-            // || name.eq("accept-language")
-            // || name.eq("accept-encoding")
-            // || name.eq("host")
-            // || name.eq("user-agent")
-            // || name.eq("origin")
-        {
+        if !name.eq("host") {
             // println!("req.headers() name: {:?}",name.as_str());
             // println!("req.headers() value: {:?}",value.to_str().unwrap());
             request_builder = request_builder.header(name.as_str(), value.to_str().unwrap());
         }
-        // println!("req.headers() name: {:?} , value: {:?} ",name.as_str(),value.to_str().unwrap());
-        // request_builder = request_builder.header(name.as_str(), value.to_str().unwrap());
-        // request_builder = request_builder.header(reqwest::header::CONTENT_TYPE, "application/json");
     }
 
     // 请求数据
