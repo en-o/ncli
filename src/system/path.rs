@@ -16,11 +16,11 @@ pub(crate) fn dispose_add_path() -> Result<(), Box<dyn Error>> {
     let exe_dir = current_exe.parent().ok_or("Unable to get parent directory")?;
     let new_path = exe_dir.to_string_lossy();
 
-    println!("Setting environment variable path: {}", new_path);
-    println!("需要提升权限，正在请求...");
-    if let Err(e) = elevate_privileges() {
-        eprintln!("无法提升权限：{}", e);
-    }
+    // println!("Setting environment variable path: {}", new_path);
+    // println!("需要提升权限，正在请求...");
+    // if let Err(e) = elevate_privileges() {
+    //     eprintln!("无法提升权限：{}", e);
+    // }
     match register_command(&new_path) {
         Ok(_) => println!("Successfully added to PATH"),
         Err(e) => {
@@ -45,7 +45,7 @@ pub(crate) fn dispose_query_path() -> Result<(), Box<dyn Error>> {
 /// 查询 ncli 注册的环境路径
 #[cfg(target_os = "windows")]
 fn query_command_path() -> Result<Option<PathBuf>, Box<dyn std::error::Error>> {
-    let hklm = RegKey::predef(HKEY_LOCAL_MACHINE);
+    let hklm = RegKey::predef(HKEY_CURRENT_USER);
     let app_paths = hklm.open_subkey("SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths")?;
 
     // e.g Xftp.exe [win+r regedit HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths]
@@ -61,21 +61,34 @@ fn query_command_path() -> Result<Option<PathBuf>, Box<dyn std::error::Error>> {
 #[cfg(target_os = "windows")]
 fn register_command(new_path: &str) -> Result<(), Box<dyn Error>> {
     // 打开注册表键 HKEY_CURRENT_USER or  HKEY_LOCAL_MACHINE
-    let hkcu = RegKey::predef(HKEY_LOCAL_MACHINE);
+    // let hkcu = RegKey::predef(HKEY_LOCAL_MACHINE);
+    // let environment = hkcu.open_subkey_with_flags(
+    //     r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment",
+    //     KEY_SET_VALUE,
+    // )?;
+    let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+    // 计算机\HKEY_CURRENT_USER\Environment
     let environment = hkcu.open_subkey_with_flags(
-        r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment",
+        r"Environment",
         KEY_SET_VALUE,
     )?;
+    tracing::info!("register_command:{}", new_path);
     // 获取当前 PATH 值
-    let mut path: String = environment.get_value("Path")?;
+    let mut path: String = match environment.get_value("Path") {
+        Ok(value) => value,
+        // 如果没有 Path 变量，则初始化为空字符串
+        Err(_) => String::new(),
+    };
+    tracing::info!("now PATH: {}", path);
     // 检查路径是否已经在 PATH 中
     if !path.split(';').any(|p| p == new_path) {
         // 如果不在，则添加
         path.push_str(&format!(";{}", new_path));
         environment.set_value("Path", &path)?;
-        tracing::info!("Added to PATH: {}", new_path);
+        // 计算机\HKEY_CURRENT_USER\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths
+        println!("Successfully added to PATH: {}", new_path);
     } else {
-        tracing::info!("Path already in PATH: {}", new_path);
+        println!("Path already in PATH: {}", new_path);
     }
     Ok(())
 }
