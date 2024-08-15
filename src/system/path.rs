@@ -48,7 +48,8 @@ fn query_command_path() -> Result<Option<PathBuf>, Box<dyn std::error::Error>> {
     let hklm = RegKey::predef(HKEY_LOCAL_MACHINE);
     let app_paths = hklm.open_subkey("SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths")?;
 
-    if let Ok(command_key) = app_paths.open_subkey("ncli") {
+    // e.g Xftp.exe [win+r regedit HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths]
+    if let Ok(command_key) = app_paths.open_subkey("ncli.exe") {
         let path: String = command_key.get_value("")?;
         Ok(Some(PathBuf::from(path)))
     } else {
@@ -66,7 +67,7 @@ fn register_command(new_path: &str) -> Result<(), Box<dyn Error>> {
         KEY_SET_VALUE,
     )?;
     // 获取当前 PATH 值
-    let mut path: String = environment.get_value("Path")?;
+    let mut path: String = environment.get_value("path")?;
     // 检查路径是否已经在 PATH 中
     if !path.split(';').any(|p| p == new_path) {
         // 如果不在，则添加
