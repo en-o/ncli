@@ -6,12 +6,19 @@ use crate::http::wget::dispose_wget;
 use crate::nginx::tcp_html::dispose_html;
 use crate::nginx::tcp_proxy::dispose_ntp;
 use crate::system::pid::dispose_pid;
+use crate::system::path::{dispose_add_path, dispose_query_path};
 
 
 ///  系统 相关的
 /// cargo run -- scan --help / cargo run -- wget --help
 #[derive(Subcommand, Debug)]
 pub enum Commands {
+
+    /// 注册全局环境变量
+    envreg,
+    /// 查询环境变量路径
+    envpath,
+
     /// 扫描
     Scan {
         /// 目标IP
@@ -87,6 +94,8 @@ pub enum Commands {
         #[arg(long)]
         proxy_prefix: Option<String>,
     },
+
+
 }
 
 
@@ -97,6 +106,12 @@ pub(crate) fn run_it(cli: Cli) {
     // 你可以检查是否存在子命令，如果找到就使用它们
     // cargo run -- command  --help
     match &cli.command {
+        Some(Commands::envreg {  }) => {
+            dispose_add_path().expect("path设置失败");
+        }
+        Some(Commands::envpath {  }) => {
+            dispose_query_path().expect("path查询失败");
+        }
         Some(Commands::Wget { url, dir, rename }) => {
             dispose_wget(url, dir, rename)
         }

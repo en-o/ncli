@@ -891,6 +891,8 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "url",
+ "winapi",
+ "winreg",
 ]
 
 [[package]]
