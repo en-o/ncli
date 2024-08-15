@@ -60,14 +60,14 @@ fn query_command_path() -> Result<Option<PathBuf>, Box<dyn std::error::Error>> {
 /// 注册环境变量
 #[cfg(target_os = "windows")]
 fn register_command(new_path: &str) -> Result<(), Box<dyn Error>> {
-    // 打开注册表键
+    // 打开注册表键 HKEY_CURRENT_USER or  HKEY_LOCAL_MACHINE
     let hkcu = RegKey::predef(HKEY_LOCAL_MACHINE);
     let environment = hkcu.open_subkey_with_flags(
         r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment",
         KEY_SET_VALUE,
     )?;
     // 获取当前 PATH 值
-    let mut path: String = environment.get_value("path")?;
+    let mut path: String = environment.get_value("Path")?;
     // 检查路径是否已经在 PATH 中
     if !path.split(';').any(|p| p == new_path) {
         // 如果不在，则添加
