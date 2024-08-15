@@ -22,7 +22,7 @@ pub(crate) fn dispose_add_path() -> Result<(), Box<dyn Error>> {
     //     eprintln!("无法提升权限：{}", e);
     // }
     match register_command(&new_path) {
-        Ok(_) => println!("Successfully added to PATH"),
+        Ok(_) =>  println!("Successfully added to PATH: {}", new_path),
         Err(e) => {
             eprintln!("Failed to add to PATH: {}", e)
         }
@@ -72,7 +72,6 @@ fn register_command(new_path: &str) -> Result<(), Box<dyn Error>> {
         r"Environment",
         KEY_SET_VALUE,
     )?;
-    tracing::info!("register_command:{}", new_path);
     // 获取当前 PATH 值
     let mut path: String = match environment.get_value("Path") {
         Ok(value) => value,
@@ -86,7 +85,7 @@ fn register_command(new_path: &str) -> Result<(), Box<dyn Error>> {
         path.push_str(&format!(";{}", new_path));
         environment.set_value("Path", &path)?;
         // 计算机\HKEY_CURRENT_USER\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths
-        println!("Successfully added to PATH: {}", new_path);
+        // println!("Successfully added to PATH: {}", new_path);
     } else {
         println!("Path already in PATH: {}", new_path);
     }
