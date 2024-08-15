@@ -117,6 +117,7 @@ async fn forward_api<'a>(req: Request<Body>, state: Arc<RedirectParams>) -> Resp
         if !name.eq("host") {
             // println!("req.headers() name: {:?}",name.as_str());
             // println!("req.headers() value: {:?}",value.to_str().unwrap());
+            tracing::info!("===> req.headers() name: {:?}, value: {:?}", name.as_str(), value.to_str().unwrap());
             request_builder = request_builder.header(name.as_str(), value.to_str().unwrap());
         }
     }

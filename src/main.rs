@@ -18,6 +18,9 @@ struct Cli {
 
 
 fn main() {
+    //  直接初始化，采用默认的Subscriber，默认只输出INFO、WARN、ERROR级别的日志
+    // Tracing 是一个用于跟踪和日志记录的工具，它允许你在应用程序中添加详细的日志和追踪信息，以便进行调试和分析
+    tracing_subscriber::fmt::init();
     // 获取命令行参数
     let cli = Cli::parse();
     // 命令集合
